@@ -1,0 +1,7 @@
+# pixi 환경 (pixi install 로 재생성)
+.pixi/
+# 외부 저장소 소스 (pixi run fetch-source 로 받음)
+reference/
+__pycache__/
+*.pyc
+.DS_Store
