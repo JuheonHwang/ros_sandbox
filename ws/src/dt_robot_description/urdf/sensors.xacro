@@ -1,0 +1,194 @@
+<?xml version="1.0"?>
+<!--
+  센서 링크 + Gazebo Harmonic 센서 정의 (Section 2.2 / 2.3 / 2.4)
+    lidar_link (0,0,0.14), imu_link (0,0,0.06), cam_rig_link (0,0,0.28)
+    fisheye_front_link (+0.03), fisheye_rear_link (-0.03, yaw=pi), *_optical_frame rpy=(-pi/2, 0, -pi/2)
+  Gazebo 센서는 자신의 링크 +X 를 전방으로 보므로 센서는 *_link 에 붙이고,
+  <gz_frame_id> 만 *_optical_frame 으로 지정해 브릿지된 Image.header.frame_id 를 광학 좌표계와 맞춘다.
+  (ros_gz_sim create 가 URDF 를 SDF 로 변환할 때 fixed joint 로 연결된 링크는 병합되며 센서 pose 는 보존된다)
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="optical_rpy" value="-1.57079632679 0 -1.57079632679"/>
+  <!-- Section 2.4: 200 deg equidistant, cutoff 100 deg = 1.74532925 rad -->
+  <xacro:property name="fisheye_cutoff" value="1.74532925"/>
+  <xacro:property name="fisheye_hfov" value="3.4906585"/>
+  <!-- 어안 카메라 갱신 주기 [Hz]. 계약 기본값은 10. GPU 없는 호스트(소프트웨어 렌더링)에서는
+       듀얼 어안 렌더링이 시뮬레이션 전체를 실시간의 0.1 배 수준으로 늦추므로 sim.launch.py 의
+       fisheye_rate:=2 처럼 낮춰 쓸 수 있다. -->
+  <xacro:arg name="fisheye_update_rate" default="10"/>
+  <xacro:property name="fisheye_update_rate" value="$(arg fisheye_update_rate)"/>
+
+  <!-- ===== 센서 링크 (고정 조인트 = static TF) ===== -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="0.045" length="0.05"/></geometry>
+      <material name="sensor_dark"/>
+    </visual>
+    <xacro:cylinder_z_inertial m="0.2" r="0.045" h="0.05"/>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0.0 0.0 0.14" rpy="0 0 0"/>
+  </joint>
+
+  <link name="imu_link">
+    <visual>
+      <geometry><box size="0.03 0.03 0.01"/></geometry>
+      <material name="sensor_red"/>
+    </visual>
+    <xacro:box_inertial m="0.02" x="0.03" y="0.03" z="0.01">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.0 0.0 0.06" rpy="0 0 0"/>
+  </joint>
+
+  <!-- 마스트(가는 기둥)는 시각 전용: LiDAR 와 같은 중심축이지만 반경 0.01 로 min_range(0.12) 안쪽이다 -->
+  <link name="cam_rig_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.04 0.06 0.04"/></geometry>
+      <material name="sensor_dark"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 -0.115" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.01" length="0.19"/></geometry>
+      <material name="sensor_dark"/>
+    </visual>
+    <xacro:box_inertial m="0.3" x="0.04" y="0.06" z="0.04">
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+  <joint name="cam_rig_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="cam_rig_link"/>
+    <origin xyz="0.0 0.0 0.28" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===== 듀얼 어안 링크: link(+X 전방) + optical frame ===== -->
+  <xacro:macro name="fisheye_links" params="name xyz rpy">
+    <link name="fisheye_${name}_link">
+      <visual>
+        <origin xyz="0.01 0 0" rpy="0 ${pi / 2.0} 0"/>
+        <geometry><cylinder radius="0.015" length="0.02"/></geometry>
+        <material name="sensor_red"/>
+      </visual>
+      <xacro:sphere_inertial m="0.05" r="0.015"/>
+    </link>
+    <joint name="fisheye_${name}_joint" type="fixed">
+      <parent link="cam_rig_link"/>
+      <child link="fisheye_${name}_link"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+    <link name="fisheye_${name}_optical_frame"/>
+    <joint name="fisheye_${name}_optical_joint" type="fixed">
+      <parent link="fisheye_${name}_link"/>
+      <child link="fisheye_${name}_optical_frame"/>
+      <origin xyz="0 0 0" rpy="${optical_rpy}"/>
+    </joint>
+
+    <gazebo reference="fisheye_${name}_link">
+      <sensor name="fisheye_${name}" type="wideanglecamera">
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+        <update_rate>${fisheye_update_rate}</update_rate>
+        <topic>fisheye_${name}/image_raw</topic>
+        <gz_frame_id>fisheye_${name}_optical_frame</gz_frame_id>
+        <camera>
+          <!-- 200 deg: 이상적 equidistant r = f*theta, 경계(512px) = 100 deg -> fx = 512/1.7453 = 293.354 -->
+          <horizontal_fov>${fisheye_hfov}</horizontal_fov>
+          <image>
+            <width>1024</width>
+            <height>1024</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.05</near>
+            <far>30.0</far>
+          </clip>
+          <lens>
+            <type>equidistant</type>
+            <scale_to_hfov>true</scale_to_hfov>
+            <cutoff_angle>${fisheye_cutoff}</cutoff_angle>
+            <env_texture_size>512</env_texture_size>
+          </lens>
+          <!-- Harmonic 은 camera_info 토픽을 image 토픽 옆에 만들지만, 이름을 명시해 브릿지와 일치시킨다 -->
+          <camera_info_topic>fisheye_${name}/camera_info</camera_info_topic>
+          <!-- 알려진 제약(gz-sensors8 / Harmonic, 컨테이너에서 확인): wideanglecamera 는 camera_info 에는
+               gz_frame_id 를 쓰지만 Image.header.frame_id 는 "dt_robot/base_footprint/fisheye_${name}"
+               (스코프된 센서 이름)로 발행한다. optical_frame_id 를 줘도 바뀌지 않는다.
+               그래서 keyframe_capture_node 는 이미지 헤더가 아니라 파라미터의 프레임 이름으로 TF 를 조회한다. -->
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:fisheye_links name="front" xyz="0.03 0.0 0.0" rpy="0 0 0"/>
+  <xacro:fisheye_links name="rear" xyz="-0.03 0.0 0.0" rpy="0 0 3.14159265359"/>
+
+  <!-- ===== 2D LiDAR (gpu_lidar) ===== -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>10</update_rate>
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>720</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159265359</min_angle>
+            <max_angle>3.14159265359</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0.0</min_angle>
+            <max_angle>0.0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>12.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.005</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- ===== IMU ===== -->
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>50</update_rate>
+      <topic>imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+</robot>

@@ -1,0 +1,17 @@
+# Section 2.4: Stage 2 Exporter 의 단일 기준(Source of Truth)
+fisheye_camera:
+  model: "equidistant"          # COLMAP: OPENCV_FISHEYE, Nerfstudio: OPENCV_FISHEYE
+  width: 1024
+  height: 1024
+  fov_deg: 200.0                # cutoff_angle = 100 deg = 1.74532925 rad
+  # 이상적 equidistant: r = f * theta, 경계(r = width/2 = 512)가 theta = 100 deg (1.74532925 rad)
+  fx: 293.354396                # (width / 2) / (fov_rad / 2)
+  fy: 293.354396
+  cx: 512.0
+  cy: 512.0
+  distortion_coeffs: [0.0, 0.0, 0.0, 0.0]  # k1, k2, k3, k4
+  # 실제로 영상이 들어 있는 화각(<= fov_deg). Gazebo Harmonic(gz-rendering8 ogre2)의 wideanglecamera 는
+  # <cutoff_angle> 을 무시하고 광축에서 90 deg 를 넘는 영역을 검게 칠한다(88~90 deg 는 페이드 구간).
+  # 컨테이너 실측: 영상 원 반지름 461 px = 90 deg, fx 는 위 값과 1 px 이내로 일치.
+  # 투영식(fx, fy)은 그대로 두고, 마스크/ERP 블렌딩의 유효 영역만 이 값으로 제한한다.
+  valid_fov_deg: 176.0
