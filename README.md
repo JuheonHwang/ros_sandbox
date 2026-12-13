@@ -38,6 +38,7 @@ ROS 2 **Jazzy** 기반 스터디 실습 환경과, Gazebo Harmonic 환경에서 
 | 수집 키프레임 | **117 keyframes** (Front + Rear Dual Fisheye 234장, 모션 필터 0.30 m / 15° 적용) |
 | 자동 테스트 | **`361 tests, 0 errors, 0 failures`** (`colcon test` 전체 패키지 PASS) |
 | Stage 2 내보내기 검증 | `fisheye` · `pinhole` · `erp` 3개 모드 모두 `reconstruct_runner --verify-only` PASS |
+| Stage 2 3DGS 실증 학습 | **PSNR `25.00 dB` · SSIM `0.929`** (47 Novel Views, 20,000 steps, **271,724 splats**, Apple M5 Metal GPU) |
 
 #### 1) 자율 탐색으로 생성된 2D SLAM 지도 (`slam_toolbox`)
 
@@ -54,6 +55,18 @@ ROS 2 **Jazzy** 기반 스터디 실습 환경과, Gazebo Harmonic 환경에서 
 #### 3) Stage 2 `dataset_exporter` 360° ERP 파노라마 스티칭 결과
 
 ![360도 ERP 파노라마 스티칭 결과](docs/dt_scanner/results/erp_stitched.jpg)
+
+#### 4) Stage 2 실제 3D Gaussian Splatting 학습 결과 (Novel-View 검증)
+
+`dataset_exporter --mode pinhole` 출력(1,123 학습 뷰 + 47 Eval 뷰, COLMAP 포즈)에 LiDAR+어안 RGB 초기점 24,302개를 `points3D.txt`로 시딩하고, 오픈소스 Metal/WebGPU 3DGS 엔진 **Brush (`v0.3.0`)**으로 Apple M5 GPU에서 실제 학습한 결과입니다.
+
+![Stage 2 3D Gaussian Splatting Novel-View 비교 결과](docs/dt_scanner/results/stage2_3dgs_comparison.png)
+
+| 학습 스텝 | Eval PSNR (47 Novel Views) | Eval SSIM | 3D Gaussian Splats | 소요 시간 (Apple M5 Metal) |
+|---:|---:|---:|---:|---:|
+| 5,000 steps | 22.52 dB | 0.914 | 102,017 | ~1m 30s |
+| 8,000 steps | 23.51 dB | 0.919 | 133,691 | 2m 13s |
+| **20,000 steps** | **25.00 dB** *(최고 뷰 38.87 dB)* | **0.929** | **271,724** | **8m 11s** |
 
 <details>
 <summary>추가 설계 시각화 보기 (로봇 물리/TF2 트리 &amp; 브릿지·동기화 흐름)</summary>
