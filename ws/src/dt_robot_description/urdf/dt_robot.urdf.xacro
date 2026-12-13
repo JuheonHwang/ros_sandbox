@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<!-- Autonomous Digital Twin Scanner 로봇 엔트리포인트: xacro dt_robot.urdf.xacro -->
+<robot name="dt_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find dt_robot_description)/urdf/chassis.xacro"/>
+  <xacro:include filename="$(find dt_robot_description)/urdf/sensors.xacro"/>
+  <xacro:include filename="$(find dt_robot_description)/urdf/ros2_control.xacro"/>
+</robot>

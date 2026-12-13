@@ -1,0 +1,66 @@
+# Autonomous Digital Twin Scanner 전용 이미지 (ROS 2 Jazzy + Gazebo Harmonic)
+# 기존 학습용 Dockerfile 과 분리되어 있으며 `docker compose --profile dt` 로만 빌드/실행된다.
+FROM osrf/ros:jazzy-desktop
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-jazzy-ros-gz \
+    ros-jazzy-ros2-control \
+    ros-jazzy-ros2-controllers \
+    ros-jazzy-gz-ros2-control \
+    ros-jazzy-xacro \
+    ros-jazzy-slam-toolbox \
+    ros-jazzy-navigation2 \
+    ros-jazzy-nav2-bringup \
+    ros-jazzy-rosbag2-storage-mcap \
+    ros-jazzy-message-filters \
+    ros-jazzy-cv-bridge \
+    ros-jazzy-teleop-twist-keyboard \
+    python3-scipy \
+    python3-numpy \
+    python3-opencv \
+    python3-pytest \
+    python3-colcon-common-extensions \
+    git \
+ && rm -rf /var/lib/apt/lists/*
+
+# explore_lite (m-explore-ros2) 처리
+# - ros-jazzy-explore-lite 는 Jazzy 바이너리 릴리스가 없는 것으로 확인됨(index.ros.org).
+#   그래도 apt 에 올라와 있으면 그것을 쓰고, 없으면 소스에서 빌드한다.
+# - 소스: https://github.com/robo-friends/m-explore-ros2 (main 브랜치, 커밋 326cf8a0b487c34246bb8f3326afbcd69576dc60)
+#   main 은 Jazzy 에서 패치 없이 빌드된다 (CMake 가 *_TARGETS 를 쓰는 최신 형태, ament_cmake 사용).
+#   패키지: explore_lite (+ explore_lite_msgs), 실행 파일: `ros2 run explore_lite explore`
+#   (humble 브랜치는 Jazzy 의 nav2 API 와 맞지 않을 수 있어 사용하지 않는다)
+ARG M_EXPLORE_COMMIT=326cf8a0b487c34246bb8f3326afbcd69576dc60
+RUN apt-get update \
+ && if apt-cache show ros-jazzy-explore-lite >/dev/null 2>&1; then \
+      apt-get install -y --no-install-recommends ros-jazzy-explore-lite; \
+    else \
+      mkdir -p /opt/dt_deps_ws/src \
+      && git clone https://github.com/robo-friends/m-explore-ros2.git /opt/dt_deps_ws/src/m-explore-ros2 \
+      && git -C /opt/dt_deps_ws/src/m-explore-ros2 checkout "${M_EXPLORE_COMMIT}" \
+      && rm -rf /opt/dt_deps_ws/src/m-explore-ros2/map_merge \
+      && rosdep update --rosdistro jazzy || true \
+      && rosdep install --from-paths /opt/dt_deps_ws/src --ignore-src -y --rosdistro jazzy \
+      && . /opt/ros/jazzy/setup.sh \
+      && cd /opt/dt_deps_ws \
+      && colcon build --merge-install --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; \
+    fi \
+ && rm -rf /var/lib/apt/lists/*
+# (map_merge 는 멀티 로봇용이라 이 프로젝트에서는 필요 없어 제거 후 빌드한다)
+
+RUN echo 'source /opt/ros/jazzy/setup.bash' >> /root/.bashrc \
+ && echo '[ -f /opt/dt_deps_ws/install/setup.bash ] && source /opt/dt_deps_ws/install/setup.bash' >> /root/.bashrc \
+ && echo '[ -f /ws/install/setup.bash ] && source /ws/install/setup.bash' >> /root/.bashrc
+
+# --- Gazebo 관련 환경 변수 (필요 시 compose.yaml 의 environment 에서 켠다) ---
+# GZ_SIM_RESOURCE_PATH : 월드/모델 검색 경로. sim.launch.py 가 dt_sim_gz 의 share 경로를 자동 추가하므로
+#                        보통 설정할 필요 없다. 추가 모델이 있으면 `-e GZ_SIM_RESOURCE_PATH=/ws/models` 처럼 지정.
+# LIBGL_ALWAYS_SOFTWARE=1 : GPU 가 없는 Docker(특히 macOS/CI)에서 Mesa 소프트웨어 렌더링 강제.
+#                        ogre2 센서(gpu_lidar, wideanglecamera) 렌더링이 매우 느려질 수 있다.
+#                        headless 에서는 sim.launch.py 가 `--headless-rendering` 을 사용한다(EGL 필요).
+# QT_QPA_PLATFORM=offscreen : GUI 없는 환경에서 Qt 크래시 방지용.
+# ENV LIBGL_ALWAYS_SOFTWARE=1
+
+WORKDIR /ws

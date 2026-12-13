@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!--
+  ros2_control (gz_ros2_control/GazeboSimSystem) + Gazebo 플러그인
+  - diff_drive_controller (Jazzy): ~/cmd_vel 은 TwistStamped.
+    /cmd_vel, /odom 리매핑은 이 플러그인의 ros/remapping 요소가 아니라 sim.launch.py 의
+    spawner 인자(controller-ros-args)로 건다. 플러그인에 remapping 을 주면 Jazzy controller_manager 가
+    컨트롤러 노드 인자를 잘못 조립해(Couldn't parse params file) 모든 컨트롤러 로드가 실패한다.
+  - controller_manager 의 use_sim_time 은 플러그인이 강제로 true 로 설정한다.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="controller_manager_yaml" default=""/>
+  <xacro:property name="cm_yaml" value="$(arg controller_manager_yaml)"/>
+
+  <xacro:macro name="wheel_joint_interface" params="name">
+    <joint name="${name}">
+      <command_interface name="velocity">
+        <param name="min">-20</param>
+        <param name="max">20</param>
+      </command_interface>
+      <state_interface name="position"/>
+      <state_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware>
+      <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+    </hardware>
+    <xacro:wheel_joint_interface name="left_wheel_joint"/>
+    <xacro:wheel_joint_interface name="right_wheel_joint"/>
+  </ros2_control>
+
+  <!-- controller_manager_yaml 인자가 비어 있으면(=시뮬레이션 없이 URDF 만 볼 때) Gazebo 플러그인을 넣지 않는다.
+       sim.launch.py 가 dt_sim_gz/config/controller_manager.yaml 을 넘긴다. -->
+  <xacro:if value="${cm_yaml != ''}">
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <!-- 경로에 "robot_description" 이 들어가면 안 된다: dt_sim_gz/config/controller_manager.yaml 상단 주석 참고 -->
+      <parameters>${cm_yaml}</parameters>
+    </plugin>
+  </gazebo>
+  </xacro:if>
+
+</robot>

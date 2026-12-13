@@ -1,0 +1,45 @@
+# ros_gz_bridge parameter_bridge 설정 (Section 2.2). 모두 Gazebo -> ROS 단방향.
+# Gazebo 센서의 <topic>/<camera_info_topic> 이 URDF(sensors.xacro)에서 아래 gz_topic_name 과 같게 지정되어 있다.
+# (cmd_vel/odom/joint_states/tf 는 ros2_control 이 ROS 쪽에서 직접 처리하므로 브릿지하지 않는다)
+
+- ros_topic_name: "/clock"
+  gz_topic_name: "/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/scan"
+  gz_topic_name: "/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/imu"
+  gz_topic_name: "/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/fisheye_front/image_raw"
+  gz_topic_name: "/fisheye_front/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/fisheye_front/camera_info"
+  gz_topic_name: "/fisheye_front/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/fisheye_rear/image_raw"
+  gz_topic_name: "/fisheye_rear/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/fisheye_rear/camera_info"
+  gz_topic_name: "/fisheye_rear/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "gz.msgs.CameraInfo"
+  direction: GZ_TO_ROS

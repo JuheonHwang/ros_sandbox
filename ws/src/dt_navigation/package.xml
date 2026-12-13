@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>dt_navigation</name>
+  <version>0.1.0</version>
+  <description>Autonomous Digital Twin Scanner: slam_toolbox + Nav2 + explore_lite 자율 탐색 설정/런치</description>
+  <maintainer email="noreply@example.com">ros_sandbox</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>nav2_msgs</exec_depend>
+  <exec_depend>action_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>navigation2</exec_depend>
+  <exec_depend>nav2_bringup</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>dt_robot_description</exec_depend>
+  <!-- explore_lite 는 apt 또는 /opt/dt_deps_ws overlay 로 제공된다(Dockerfile.dt 참고). rosdep 키가 없을 수 있어 선언하지 않는다. -->
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

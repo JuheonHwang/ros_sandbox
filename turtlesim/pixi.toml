@@ -1,0 +1,23 @@
+[workspace]
+name = "ros-turtlesim"
+channels = ["robostack-jazzy", "conda-forge"]
+platforms = ["osx-arm64"]
+
+[dependencies]
+ros-jazzy-desktop = "*"
+ros-jazzy-turtlesim = "*"
+compilers = "*"
+cmake = "*"
+pkg-config = "*"
+make = "*"
+ninja = "*"
+colcon-common-extensions = "*"
+python = "3.12.*"
+
+[tasks]
+turtlesim = "ros2 run turtlesim turtlesim_node"
+teleop = "ros2 run turtlesim turtle_teleop_key"
+viz = "python tutorials/03_key_visualizer/key_visualizer.py"
+monitor = "python tutorials/05_subscriber/pose_monitor.py"
+follow = "ros2 launch tutorials/10_launch/follow.launch.py"
+fetch-source = "test -d reference/ros_tutorials || git clone --depth 1 -b jazzy https://github.com/ros/ros_tutorials.git reference/ros_tutorials"

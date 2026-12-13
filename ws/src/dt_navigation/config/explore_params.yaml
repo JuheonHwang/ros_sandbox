@@ -1,0 +1,30 @@
+# explore_lite (robo-friends/m-explore-ros2; package explore_lite, executable explore,
+# node name explore_node) — IMPLEMENTATION_PLAN.md [O-1]
+#
+# Topics used by the node (relative names, no namespace):
+#   subscribes  /map (+ /map_updates if anyone publishes it; slam_toolbox does not),
+#               explore/resume (std_msgs/Bool)
+#   publishes   explore/frontiers (MarkerArray, visualize: true),
+#               explore/status (explore_lite_msgs/ExploreStatus, transient local; newer releases)
+#   action      navigate_to_pose (nav2_msgs/NavigateToPose)
+#
+# `/**` so the values apply whatever the node is renamed to in a launch file.
+/**:
+  ros__parameters:
+    use_sim_time: true
+    robot_base_frame: base_footprint
+    costmap_topic: /map
+    costmap_updates_topic: /map_updates
+    visualize: true
+    planner_frequency: 0.5
+    progress_timeout: 30.0
+    # Frontier ranking: cost = potential_scale * distance - gain_scale * size
+    potential_scale: 3.0
+    orientation_scale: 0.0
+    gain_scale: 1.0
+    # map -> base_footprint comes through slam_toolbox's map -> odom; allow its latency.
+    transform_tolerance: 0.5
+    min_frontier_size: 0.5
+    # Stay where exploration ends; exploration_monitor declares completion once
+    # the robot is idle (returning would only add redundant keyframes).
+    return_to_init: false

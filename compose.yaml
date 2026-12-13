@@ -12,3 +12,21 @@ services:
     volumes:
       - ./ws:/ws
       - /tmp/.X11-unix:/tmp/.X11-unix
+
+  # Autonomous Digital Twin Scanner (Jazzy + Gazebo Harmonic). 기본 `up` 에는 포함되지 않고
+  # `docker compose --profile dt up -d dt` 로만 기동된다.
+  dt:
+    profiles: ["dt"]
+    build:
+      context: .
+      dockerfile: Dockerfile.dt
+    init: true
+    command: sleep infinity
+    environment:
+      - DISPLAY=${DISPLAY:-}
+      # GPU 없는 환경에서 렌더링이 안 될 때 주석을 해제 (Mesa 소프트웨어 렌더링)
+      # - LIBGL_ALWAYS_SOFTWARE=1
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    volumes:
+      - ./ws:/ws
+      - /tmp/.X11-unix:/tmp/.X11-unix

@@ -1,0 +1,48 @@
+# ros2_control 설정 (Jazzy). URDF(chassis.xacro)와 값 일치 필수:
+#   wheel_separation 0.34, wheel_radius 0.075, 조인트명 left_wheel_joint / right_wheel_joint
+# 이 파일은 컨트롤러별 파라미터만 담고, sim.launch.py 의 spawner 가 `--param-file` 로 넘긴다
+# (컨트롤러 타입도 각 섹션의 `type` 에서 읽는다).
+# controller_manager 자체 파라미터(update_rate)는 dt_sim_gz/config/controller_manager.yaml 에 있다.
+# 그렇게 나눈 이유는 그 파일 상단 주석 참고.
+/**/joint_state_broadcaster:
+  ros__parameters:
+    type: joint_state_broadcaster/JointStateBroadcaster
+    use_sim_time: true
+
+/**/diff_drive_controller:
+  ros__parameters:
+    type: diff_drive_controller/DiffDriveController
+    use_sim_time: true
+    left_wheel_names: ["left_wheel_joint"]
+    right_wheel_names: ["right_wheel_joint"]
+    wheel_separation: 0.34
+    wheel_radius: 0.075
+    wheel_separation_multiplier: 1.0
+    left_wheel_radius_multiplier: 1.0
+    right_wheel_radius_multiplier: 1.0
+
+    publish_rate: 50.0
+    odom_frame_id: odom
+    base_frame_id: base_footprint
+    pose_covariance_diagonal: [0.001, 0.001, 1000000.0, 1000000.0, 1000000.0, 0.01]
+    twist_covariance_diagonal: [0.001, 0.001, 1000000.0, 1000000.0, 1000000.0, 0.01]
+    open_loop: false
+    enable_odom_tf: true
+
+    cmd_vel_timeout: 0.5
+    # Jazzy: ~/cmd_vel 은 항상 geometry_msgs/msg/TwistStamped (use_stamped_vel 파라미터는 없어졌다).
+    # Nav2 는 enable_stamped_cmd_vel: true, teleop 은 stamped:=true 로 맞춘다.
+
+    # 속도/가속도 제한
+    linear.x.max_velocity: 0.6
+    linear.x.min_velocity: -0.6
+    linear.x.max_acceleration: 1.0
+    linear.x.min_acceleration: -1.0
+    linear.x.max_jerk: .NAN
+    linear.x.min_jerk: .NAN
+    angular.z.max_velocity: 1.5
+    angular.z.min_velocity: -1.5
+    angular.z.max_acceleration: 2.0
+    angular.z.min_acceleration: -2.0
+    angular.z.max_jerk: .NAN
+    angular.z.min_jerk: .NAN

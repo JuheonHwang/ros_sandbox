@@ -1,0 +1,152 @@
+<?xml version="1.0"?>
+<!--
+  2륜 차동구동 본체 (Section 2.3)
+    base_footprint (z=0 바닥면) -> base_link (z=wheel_radius) -> {left/right wheel, caster, ...}
+  섀시 0.38(L) x 0.30(W) x 0.10(H), wheel_radius 0.075, wheel_separation 0.34
+  관성 모멘트: 박스 I = m/12*(b^2+c^2), 실린더(축 방향 h) Iaxis = m*r^2/2, Iperp = m/12*(3r^2+h^2),
+              구 I = 2/5*m*r^2
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ===== 치수/질량 (controllers.yaml, nav2_params.yaml 과 일치해야 함) ===== -->
+  <xacro:property name="chassis_length" value="0.38"/>
+  <xacro:property name="chassis_width" value="0.30"/>
+  <xacro:property name="chassis_height" value="0.10"/>
+  <xacro:property name="chassis_mass" value="8.0"/>
+  <xacro:property name="wheel_radius" value="0.075"/>
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="wheel_mass" value="0.8"/>
+  <xacro:property name="wheel_separation" value="0.34"/>
+  <xacro:property name="caster_radius" value="0.03"/>
+  <xacro:property name="caster_mass" value="0.1"/>
+  <xacro:property name="caster_x" value="-0.15"/>
+  <xacro:property name="ground_clearance" value="0.03"/>
+  <!-- base_link 원점 기준 섀시 중심 z: 바닥에서 ground_clearance + H/2 = 0.08, base_link 는 0.075 -->
+  <xacro:property name="chassis_z" value="${ground_clearance + chassis_height / 2.0 - wheel_radius}"/>
+
+  <!-- ===== 재질 ===== -->
+  <material name="chassis_blue"><color rgba="0.10 0.25 0.70 1.0"/></material>
+  <material name="wheel_black"><color rgba="0.05 0.05 0.05 1.0"/></material>
+  <material name="caster_grey"><color rgba="0.6 0.6 0.6 1.0"/></material>
+  <material name="sensor_dark"><color rgba="0.15 0.15 0.15 1.0"/></material>
+  <material name="sensor_red"><color rgba="0.8 0.1 0.1 1.0"/></material>
+
+  <!-- ===== 관성 매크로 ===== -->
+  <xacro:macro name="box_inertial" params="m x y z *origin">
+    <inertial>
+      <xacro:insert_block name="origin"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m / 12.0 * (y * y + z * z)}" ixy="0.0" ixz="0.0"
+               iyy="${m / 12.0 * (x * x + z * z)}" iyz="0.0"
+               izz="${m / 12.0 * (x * x + y * y)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- 축이 링크 y 방향인 실린더 (바퀴) -->
+  <xacro:macro name="cylinder_y_inertial" params="m r h">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m / 12.0 * (3.0 * r * r + h * h)}" ixy="0.0" ixz="0.0"
+               iyy="${m * r * r / 2.0}" iyz="0.0"
+               izz="${m / 12.0 * (3.0 * r * r + h * h)}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- 축이 링크 z 방향인 실린더 (센서 바디) -->
+  <xacro:macro name="cylinder_z_inertial" params="m r h">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m / 12.0 * (3.0 * r * r + h * h)}" ixy="0.0" ixz="0.0"
+               iyy="${m / 12.0 * (3.0 * r * r + h * h)}" iyz="0.0"
+               izz="${m * r * r / 2.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="sphere_inertial" params="m r">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${2.0 / 5.0 * m * r * r}" ixy="0.0" ixz="0.0"
+               iyy="${2.0 / 5.0 * m * r * r}" iyz="0.0"
+               izz="${2.0 / 5.0 * m * r * r}"/>
+    </inertial>
+  </xacro:macro>
+
+  <!-- ===== base_footprint -> base_link ===== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+      <material name="chassis_blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_length} ${chassis_width} ${chassis_height}"/></geometry>
+    </collision>
+    <xacro:box_inertial m="${chassis_mass}" x="${chassis_length}" y="${chassis_width}" z="${chassis_height}">
+      <origin xyz="0 0 ${chassis_z}" rpy="0 0 0"/>
+    </xacro:box_inertial>
+  </link>
+
+  <!-- ===== 구동 바퀴 (joint axis = +y, 양의 회전 = 전진) ===== -->
+  <xacro:macro name="drive_wheel" params="prefix y_sign">
+    <link name="${prefix}_wheel_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi / 2.0} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="wheel_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi / 2.0} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <xacro:cylinder_y_inertial m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/>
+    </link>
+    <joint name="${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${prefix}_wheel_link"/>
+      <origin xyz="0 ${y_sign * wheel_separation / 2.0} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.05" friction="0.01"/>
+    </joint>
+    <gazebo reference="${prefix}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:drive_wheel prefix="left" y_sign="1"/>
+  <xacro:drive_wheel prefix="right" y_sign="-1"/>
+
+  <!-- ===== 저마찰 구형 캐스터 (fixed). 바닥에 닿도록 중심 z = -(wheel_radius - caster_radius) ===== -->
+  <link name="caster_wheel_link">
+    <visual>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+      <material name="caster_grey"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_radius}"/></geometry>
+    </collision>
+    <xacro:sphere_inertial m="${caster_mass}" r="${caster_radius}"/>
+  </link>
+  <joint name="caster_wheel_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_wheel_link"/>
+    <origin xyz="${caster_x} 0 ${caster_radius - wheel_radius}" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="caster_wheel_link">
+    <mu1>0.001</mu1>
+    <mu2>0.001</mu2>
+  </gazebo>
+
+</robot>

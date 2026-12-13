@@ -1,0 +1,12 @@
+# gz_ros2_control 플러그인(<parameters>)에 넘기는 controller_manager 전용 파라미터.
+# 이 파일이 dt_robot_description 이 아니라 dt_sim_gz 에 있는 이유:
+#   Jazzy controller_manager 는 자신의 노드 인자를 컨트롤러 노드로 복사할 때 "robot_description"
+#   문자열이 들어간 인자를 걸러낸다. 플러그인에 .../dt_robot_description/config/controllers.yaml 을
+#   주면 경로가 거기에 걸려 `--params-file` 의 값만 사라지고 모든 컨트롤러 로드가 실패한다
+#   ("Couldn't parse params file: '--params-file -p'").
+# 컨트롤러별 파라미터(타입 포함)는 dt_robot_description/config/controllers.yaml 에 있고
+# sim.launch.py 의 spawner 가 --param-file 로 전달한다.
+/**/controller_manager:
+  ros__parameters:
+    update_rate: 100  # Hz
+    use_sim_time: true
